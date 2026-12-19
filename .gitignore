@@ -1,0 +1,22 @@
+# 原始数据不提交（体积大，来自 Kaggle，可复现下载）
+data/raw/
+data/processed/
+
+# Power BI 文件体积大，走 Release 附件
+*.pbix
+*.pbit
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+
+# 环境与敏感信息
+.env
+*.log
+.DS_Store
+Thumbs.db
+
+# Office 临时文件
+~$*
