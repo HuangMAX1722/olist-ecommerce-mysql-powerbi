@@ -1,3 +1,4 @@
-# GitHub Linguist 默认把 .sql 归为 data 类型、不计入语言统计（仓库右侧 Languages 只会显示 Python）
-# 这里显式让 .sql 文件参与统计并归类为 SQL
-*.sql linguist-detectable=true linguist-language=SQL
+# GitHub Linguist 默认把 .sql 归为 data 类型、不计入语言统计
+# 显式让 .sql 文件参与统计并归类为 sql
+*.sql linguist-detectable=true
+*.sql linguist-language=sql
