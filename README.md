@@ -32,6 +32,40 @@
 
 字段含义、表关系和空值口径见 [`docs/data_dictionary.md`](docs/data_dictionary.md)。
 
+## SQL 查询清单
+
+| 文件 | 主题 | 关键知识点 |
+|---|---|---|
+| `sql/queries/q00_crud_warmup.sql` | 建表与增删改查热身 | CREATE TABLE / INSERT / UPDATE / DELETE / DROP |
+| `sql/queries/q01_basic.sql` | Day1 基础查询 8 题 | WHERE、DISTINCT、GROUP BY + HAVING、简单 JOIN、日期函数 |
+| `sql/queries/q02_join.sql` | Day2 多表 JOIN 与 JOIN 陷阱 | 三表以上 JOIN、LEFT JOIN + COALESCE、一对多重复累加、派生表先聚合再关联 |
+| `sql/queries/q03_cte_window.sql` | Day2 CTE、子查询与窗口函数 | WITH 多 CTE、标量子查询、ROW_NUMBER / RANK / DENSE_RANK、PARTITION BY Top-N、SUM OVER 累计、LAG 环比、NTILE |
+| `sql/queries/q04_business_analysis.sql` | Day2 业务分析 | 月度销售额、品类排行、RFM 客户分层 |
+| `sql/views.sql` | 视图 | `v_monthly_sales`：2017-01 ~ 2018-08 月度销售额与订单数 |
+
+## 关键结果（Day1–Day2）
+
+**数据口径与质量**
+- 数据时间范围 2016-09-04 至 2018-10-17；2016 年、2018-09（16 单）、2018-10（4 单）为不完整周期，月度趋势统一取 **2017-01 ~ 2018-08**（20 个完整月）
+- 订单状态以 `delivered` 为主（96,478 单，约 97%）；其中 1 单有商品无支付记录，关联支付表后为 96,477 单
+- `customers.customer_id` 是订单粒度编号，复购 / 客户数 / RFM 必须用 `customer_unique_id`（有消费的自然客户 93,358 人）
+- 商品品类 610 行为空、2 个品类翻译缺失，用 `LEFT JOIN` + `COALESCE(英文名, 葡语名, 'uncategorized')` 兜底
+
+**业务分析结果**
+- **品类销售额 Top3（delivered，不含运费）**：health_beauty 1,233,131.72、watches_gifts 1,116,176.98、bed_bath_table 1,023,434.76
+- **州订单量 Top3**：SP 40,501、RJ 12,350、MG 11,354（共 27 个州）
+- **月度销售**：2017-01 111,798.36 → 2017-11 峰值 987,765.37 → 2018-08 838,576.64；2017-01 ~ 2018-08 累计 13,181,027.13；2018 年 1–8 月基本稳定在 82–98 万/月
+- **RFM 客户分层**（观察日 2018-11-01，93,358 人）：
+
+| 分层 | 客户数 | 平均消费 | 总消费 |
+|---|---:|---:|---:|
+| 高价值客户 | 23,599 | 235.43 | 5,555,931.68 |
+| 一般客户 | 35,237 | 108.52 | 3,824,008.22 |
+| 流失预警客户 | 11,443 | 240.58 | 2,752,998.02 |
+| 活跃客户 | 23,079 | 47.17 | 1,088,560.19 |
+
+- **JOIN 防错示例**：delivered 订单支付总额正确值 15,422,461.77；`orders × order_items × order_payments` 三表直连会虚高到 19,776,160.44（+28%），原因是明细行 × 支付行重复累加；先在 CTE 里聚合到订单粒度再关联即可还原正确金额
+
 ## 目录结构
 
 ```
@@ -40,13 +74,18 @@ data/processed/             去表头后的 CSV（不入库，由 scripts/prepar
 sql/
   schema.sql                建库建表、主键、外键、索引、字段注释
   import.sql                CSV 导入脚本 + 行数校验
+  views.sql                 视图 v_monthly_sales
   queries/
     q00_crud_warmup.sql     建表与增删改查热身（临时练习表）
-    q01_basic.sql           Day1 基础查询练习（WHERE / GROUP BY / HAVING / JOIN / 日期函数）
+    q01_basic.sql           Day1 基础查询练习
+    q02_join.sql            Day2 多表 JOIN 与 JOIN 陷阱
+    q03_cte_window.sql      Day2 CTE、子查询与窗口函数
+    q04_business_analysis.sql  Day2 RFM 与综合业务分析
 docs/
   data_dictionary.md        数据字典（字段、表关系、数据质量）
 devlog/
   day1.md                   Day1 学习日志
+  day2.md                   Day2 学习日志
 dashboard/
   screenshots/              Power BI 看板截图（Day3）
 scripts/
@@ -57,16 +96,8 @@ README.md
 ## 进度
 
 - [x] **Day1**：环境搭建（MySQL 8.4）+ 建库建表 + 导入数据 + CRUD 与基础查询 + 数据字典
-- [ ] **Day2**：多表 JOIN + CTE/子查询 + 窗口函数 + 业务分析查询（月度销售、品类排行、复购、RFM）
+- [x] **Day2**：多表 JOIN + CTE/子查询 + 窗口函数 + 业务分析（月度销售、品类排行、RFM）+ 视图
 - [ ] **Day3**：Power BI 建模 + DAX 度量值 + 销售看板 + 截图归档
-
-## 关键发现（Day1）
-
-- 数据时间范围 2016-09-04 至 2018-10-17；2016 年、2018-09（16 单）、2018-10（4 单）为不完整周期，做月度趋势时需排除或标注
-- 订单状态以 `delivered` 为主（96,478 单，约 97%）；分析 GMV / 销量时需明确口径
-- `customers.customer_id` 是订单粒度编号，复购 / 客户数统计必须用 `customer_unique_id`（下单 ≥ 2 次的自然客户 2,997 人）
-- 客户主要集中在 SP（41,746）、RJ（12,852）、MG（11,635）三个州；支付方式以 credit_card（76,795 笔）为主
-- 商品品类有 610 行为空，另有 2 个品类在翻译表缺失，与翻译表关联需用 `LEFT JOIN` 兜底
 
 ## 复现步骤
 
@@ -83,9 +114,11 @@ README.md
    mysql -u root -p --default-character-set=utf8mb4 --local-infile=1 -e "source sql/import.sql"
    ```
    或把 `sql/import.sql` 里的文件路径改成自己的本地路径后在 MySQL Workbench 中执行。
-4. 依次执行 `sql/queries/` 下的练习脚本：
+4. 执行 SQL 练习与视图：
    ```powershell
    mysql -u root -p --default-character-set=utf8mb4 --table -e "source sql/queries/q01_basic.sql"
+   mysql -u root -p --default-character-set=utf8mb4 --table -e "source sql/views.sql"
    ```
+   其余查询文件（`q02_join.sql`、`q03_cte_window.sql`、`q04_business_analysis.sql`）含多道练习，建议在 MySQL Workbench / VS Code Database Client 中选中单题执行。
 
 > 注意：`sql/import.sql` 中没有使用 `IGNORE 1 ROWS`。在 MySQL 8.4.9 / Windows 上实测该选项会多跳过 1 行数据，所以表头统一由 `scripts/prepare_csv.py` 去掉。
